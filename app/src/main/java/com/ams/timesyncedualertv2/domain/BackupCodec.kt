@@ -8,6 +8,7 @@ import com.google.gson.JsonParser
 object BackupCodec {
     const val MAX_BYTES = 1_048_576
     const val MAX_COURSES = 1000
+    private const val FORMAT = "timesync-timetable"
 
     fun decode(json: String): List<CourseEntity> {
         try {
@@ -28,6 +29,9 @@ object BackupCodec {
                             version.asString == "1",
                     ) {
                         "Unsupported backup version"
+                    }
+                    require(text(document, "format") == FORMAT) {
+                        "Expected a TimeSync timetable backup"
                     }
                     val values = document.get("courses")
                     require(values != null && values.isJsonArray) { "Courses are missing" }
@@ -75,7 +79,7 @@ object BackupCodec {
         val document =
             JsonObject().apply {
                 addProperty("schemaVersion", 1)
-                addProperty("format", "timesync-timetable")
+                addProperty("format", FORMAT)
                 add("courses", gson.toJsonTree(validated))
             }
         val json = gson.toJson(document)
