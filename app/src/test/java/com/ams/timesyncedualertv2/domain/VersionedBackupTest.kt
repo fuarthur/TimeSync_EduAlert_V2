@@ -22,19 +22,39 @@ class VersionedBackupTest {
                 ),
             )
         val json = BackupCodec.encode(courses)
-        assertEquals(1, JsonParser.parseString(json).asJsonObject.get("schemaVersion").asInt)
+        val document = JsonParser.parseString(json).asJsonObject
+        assertEquals(1, document.get("schemaVersion").asInt)
+        assertEquals("timesync-timetable", document.get("format").asString)
         assertEquals(courses, BackupCodec.decode(json))
     }
 
     @Test
-    fun emptyTimetableStillProducesUsableBackup() {
+    fun emptyTimetablesAreAcceptedInBothFormats() {
+        assertTrue(BackupCodec.decode("[]").isEmpty())
         assertTrue(BackupCodec.decode(BackupCodec.encode(emptyList())).isEmpty())
+    }
+
+    @Test
+    fun rejectsForeignOrMissingFormatBeforePreview() {
+        val documents =
+            listOf(
+                """{"schemaVersion":1,"format":"other-app","courses":[]}""",
+                """{"schemaVersion":1,"courses":[]}""",
+                """{"schemaVersion":1,"format":["timesync-timetable"],"courses":[]}""",
+            )
+        for (document in documents) {
+            assertThrows(document, IllegalArgumentException::class.java) {
+                BackupCodec.decode(document)
+            }
+        }
     }
 
     @Test
     fun unknownVersionIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
-            BackupCodec.decode("""{"schemaVersion":99,"courses":[]}""")
+            BackupCodec.decode(
+                """{"schemaVersion":99,"format":"timesync-timetable","courses":[]}""",
+            )
         }
     }
 }
